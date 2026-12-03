@@ -1590,6 +1590,7 @@ function printDirectory() {
     basic.outputLine('0 "GENX JAY DISK  " 64 2A');
     basic.outputLine('12   "GENX JAY"       PRG');
     basic.outputLine('3    "BLUESKY"        PRG');
+    basic.outputLine('166  "TELENGARD"      PRG');
     basic.outputLine('664 BLOCKS FREE.');
 }
 
@@ -1753,6 +1754,10 @@ document.addEventListener("keydown", (event) => {
                 currentTextColor = colors[colorIndex];
                 updateCursorColor(currentTextColor);
             }
+        }
+        else if (/^LOAD\s*"TELENGARD"\s*,\s*8(?:\s*,\s*1)?\s*$/.test(inputText.trim())) {
+            window.location.assign('telengard/');
+            return;
         }
         else if (/^LOAD\s*"GEOS"\s*,\s*8\s*,\s*1\s*$/.test(inputText.trim())) {
             if (typeof window.GEOS?.boot !== 'function') {

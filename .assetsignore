@@ -6,3 +6,8 @@
 !favicon.ico
 !Fonts/
 !Fonts/*.ttf
+!telengard/
+!telengard/index.html
+!telengard/player.js
+!telengard/style.css
+!telengard/Telengard_1983_Avalon_Hill.d64
