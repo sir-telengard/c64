@@ -1,0 +1,117 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const Basic=require('../telengard/basic-runtime.js');
+const {Host,WIDTH,HEIGHT,SAVE_KEY}=require('../telengard/host.js');
+const source=JSON.parse(fs.readFileSync('telengard/game.json'));
+const assets=JSON.parse(fs.readFileSync('telengard/assets.json'));
+
+function game(keys=[],storage) {
+  let now=0,steps=0;
+  const host=new Host(assets,{now:()=>now,storage});
+  const machine=new Basic(source,host);
+  host.random=()=>.4;
+  host.getKey=()=>keys.shift()||'';
+  host.onLine=()=>{now+=40;if(++steps>100000)throw new Error('Test exceeded step budget');};
+  host.yield=()=>{};
+  host.quantum=100;
+  host.peek=function(address){if(address===198)return keys.length;return Host.prototype.peek.call(this,address);};
+  return {host,machine,keys};
+}
+async function created(storage) {
+  const g=game(['S','\r','J','A','Y','\r','S'],storage);
+  const line=g.host.onLine;
+  g.host.onLine=(number)=>{line();if(number===8000)g.machine.stop();};
+  await g.machine.run();
+  return g;
+}
+
+test('original character creation paints the real map, sprites and stats through the native host',async()=>{
+  const {host,machine}=await created();
+  assert.equal(machine.get('NM$'),'JAY');
+  assert.equal(machine.get('CH'),9);
+  assert.equal(machine.get('CX'),25);assert.equal(machine.get('CY'),13);assert.equal(machine.get('CZ'),1);
+  assert.match(host.text(),/JAY.*LVL/);
+  assert.match(host.text(),/HP 9\/9/);
+  assert.ok(host.memory.slice(49152,49952).includes(161),'Original wall glyph used');
+  assert.equal(host.memory[50168],31,'Player sprite pointer');
+  assert.equal(host.memory[53269]&1,1,'Player sprite enabled');
+  const pixels=host.pixels();assert.equal(pixels.length,WIDTH*HEIGHT*4);
+  assert.ok(pixels.some((value,i)=>i%4!==3&&value>0),'Bitmap screen has visible pixels');
+});
+
+test('the original F1 character save round trips all attributes and coordinates through browser storage',async()=>{
+  const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+  const {host,machine}=await created(storage);
+  host.onLine=()=>{};
+  host.options.onSave=()=>machine.stop();
+  await machine.run(8600);
+  assert.ok(saved.has(SAVE_KEY));
+  assert.ok(host.files['JAY.PLR']);
+  assert.doesNotThrow(()=>Host.validateFiles(host.files));
+  const reload=game(['R','J','A','Y','\r','S'],storage);
+  const tick=reload.host.onLine;
+  reload.host.onLine=number=>{tick();if(number===8000)reload.machine.stop();};
+  await reload.machine.run();
+  for(const name of ['NM$','LV','CH','HP','CX','CY','CZ','SU','CS','GD','EX'])assert.equal(reload.machine.get(name),machine.get(name),name);
+  for(let i=0;i<6;i++)assert.equal(reload.machine.get('S',[i]),machine.get('S',[i]));
+});
+
+test('a missing character reports the disk error and returns to the title instead of loading corrupt state',async()=>{
+  const {host,machine,keys}=game(['R','N','O','N','E','\r']);
+  let message='';host.options.onPrint=text=>{message+=text;if(message.includes('NOT ON DISK'))machine.stop();};
+  await machine.run();
+  assert.match(message,/NOT ON DISK/);assert.equal(keys.length,0);
+});
+
+test('the recovered cure spell spends one spell unit and heals with its original formula',async()=>{
+  const {host,machine,keys}=await created();
+  const tick=host.onLine;host.onLine=()=>tick(1);
+  machine.set('CH',1);machine.set('D',0);
+  keys.push('1','3');
+  host.onLine=line=>{tick(1);if(line===8000)machine.stop();};
+  await machine.run(21000);
+  assert.equal(machine.get('CS'),0);assert.equal(machine.get('CH'),5);
+});
+
+test('original stairway down action changes depth before the next turn',async()=>{
+  const {host,machine,keys}=await created();
+  machine.set('I',4);machine.set('J',4);keys.push('D');
+  const tick=host.onLine;host.onLine=line=>{tick(1);if(line===2000)machine.stop();};
+  await machine.run(6500);assert.equal(machine.get('CZ'),2);
+});
+
+test('screen helpers preserve the stats column and sprite pointers',()=>{
+  const host=new Host(assets);
+  host.memory.fill(42,49152,50152);host.memory.fill(7,55296,56296);
+  host.memory[50168]=31;
+  host.sys(39004);host.sys(39043);
+  for(let y=0;y<20;y++){
+    assert.equal(host.memory[49152+y*40],32);
+    assert.equal(host.memory[49152+y*40+21],32);
+    assert.equal(host.memory[49152+y*40+22],42);
+    assert.equal(host.memory[55296+y*40+21],9);
+    assert.equal(host.memory[55296+y*40+22],7);
+  }
+  host.sys(38991);assert.equal(host.memory[49952],32);assert.equal(host.memory[50151],32);assert.equal(host.memory[50168],31);
+});
+
+test('PETSCII print operations preserve colors, reverse text, cursor movement and clear',()=>{
+  const host=new Host(assets);
+  host.print('\x1cA\x12B\x92C');
+  assert.equal(host.memory[49152],1);assert.equal(host.memory[49153],130);assert.equal(host.memory[55296],2);
+  host.print('\x13\x11\x1dD');assert.equal(host.memory[49152+41],4);
+  host.poke(214,20);host.print('HI');assert.equal(host.row,20);
+  host.print('\x93');assert.equal(host.row,0);assert.equal(host.column,0);assert.equal(host.memory[49152],32);
+});
+
+test('blocked storage leaves a playable session and reports how to preserve character saves',()=>{
+  const host=new Host(assets,{storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});
+  assert.match(host.storageIssue,/Export/);
+  host.open(1,8,2,'JAY.PLR,S,W');host.writeFile(1,'JAY\r');host.close(1);
+  assert.equal(host.files['JAY.PLR'],'JAY\r');assert.match(host.storageIssue,/session only/);
+});
+
+test('character imports reject invalid names, data, oversized records and prototype keys',()=>{
+  for(const invalid of [[],null,{'../BAD.PLR':'x'},{'JAY.PLR':'garbage'},JSON.parse('{"__proto__":"x"}')])assert.throws(()=>Host.validateFiles(invalid));
+});

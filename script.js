@@ -1550,7 +1550,7 @@ const IDLE_DELAY = 60000; // 60s idle -> maze screensaver
 
 function resetIdleTimer() {
     clearTimeout(idleTimer);
-    if (window.GEOS && window.GEOS.active) return;
+    if (window.GEOS?.active || window.Telengard?.active) return;
     idleTimer = setTimeout(() => {
         if (!mazeInterval && !programRunning) startMaze();
     }, IDLE_DELAY);
@@ -1631,6 +1631,7 @@ function updateCursorDisplay() {
 
 // Listen for keypress events
 document.addEventListener("keydown", (event) => {
+    if (window.Telengard?.active) return;
     resetIdleTimer();
     // Any keypress stops the 10 PRINT maze / screensaver
     if (mazeInterval) {
@@ -1756,8 +1757,23 @@ document.addEventListener("keydown", (event) => {
             }
         }
         else if (/^LOAD\s*"TELENGARD"\s*,\s*8(?:\s*,\s*1)?\s*$/.test(inputText.trim())) {
-            window.location.assign('telengard/');
-            return;
+            if (typeof window.Telengard?.boot !== 'function') {
+                basic.outputLine('?TELENGARD UNAVAILABLE');
+            } else {
+                clearTimeout(idleTimer);
+                cursorLine.style.visibility = 'hidden';
+                window.Telengard.boot({
+                    output: text => basic.outputLine(text),
+                    onExit: () => {
+                        inputBuffer = [];
+                        cursorLine.style.visibility = '';
+                        updateCursorDisplay();
+                        addReadyPrompt();
+                        resetIdleTimer();
+                    }
+                });
+                needsReadyPrompt = false;
+            }
         }
         else if (/^LOAD\s*"GEOS"\s*,\s*8\s*,\s*1\s*$/.test(inputText.trim())) {
             if (typeof window.GEOS?.boot !== 'function') {
@@ -1848,6 +1864,7 @@ document.addEventListener("keydown", (event) => {
 
 // Handle paste: feed each line through as if typed, submitting with Enter
 document.addEventListener('paste', (event) => {
+    if (window.Telengard?.active) return;
     const text = event.clipboardData.getData('text');
     if (!text) return;
     event.preventDefault();
@@ -1946,7 +1963,7 @@ resetIdleTimer();
     };
     reset();
     screen.addEventListener('click', event => {
-        if (window.GEOS?.active || event.target.closest('a, button, input, textarea, [contenteditable]')) return;
+        if (window.GEOS?.active || window.Telengard?.active || event.target.closest('a, button, input, textarea, [contenteditable]')) return;
         // Focus synchronously within the tap, as required by mobile browsers.
         keyboard.focus({ preventScroll: true });
     });
@@ -1986,7 +2003,7 @@ resetIdleTimer();
     let monitor, controls;
     const send = key => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
     const command = text => {
-        if (window.GEOS?.active || programRunning) return;
+        if (window.GEOS?.active || window.Telengard?.active || programRunning) return;
         if (mazeInterval) send('Escape');
         inputBuffer = [...text].map(char => ({ char, color: currentTextColor }));
         updateCursorDisplay();
@@ -2059,4 +2076,10 @@ function scrollC64PromptIntoView() {
     } else {
         cursorLine.scrollIntoView({ block: 'end' });
     }
+}
+
+if (new URLSearchParams(window.location.search).get('telengard') === '1') {
+    inputBuffer = [...'LOAD"TELENGARD",8,1'].map(char => ({ char, color: currentTextColor }));
+    updateCursorDisplay();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 }

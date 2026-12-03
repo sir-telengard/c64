@@ -5,10 +5,13 @@ const path = require('node:path');
 const files = [
   'index.html', 'script.js', 'mobile-ui.js', 'styles.css', 'favicon.ico',
   'Fonts/C64_Pro_Mono-STYLE.ttf', 'Fonts/C64_Pro-STYLE.ttf', 'Fonts/VT323-Regular.ttf',
-  'telengard/index.html', 'telengard/player.js', 'telengard/style.css',
-  'telengard/Telengard_1983_Avalon_Hill.d64'
+  'telengard/index.html', 'telengard/basic-runtime.js', 'telengard/host.js',
+  'telengard/telengard.js', 'telengard/native.css', 'telengard/game.json',
+  'telengard/assets.json'
 ];
 const output = path.join(__dirname, 'dist');
+if (path.dirname(path.resolve(output)) !== path.resolve(__dirname)) throw new Error('Asset output must stay inside this checkout.');
+fs.rmSync(output, { recursive: true, force: true });
 for (const file of files) {
   const target = path.join(output, file);
   fs.mkdirSync(path.dirname(target), { recursive: true });

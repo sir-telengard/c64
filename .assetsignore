@@ -8,6 +8,9 @@
 !Fonts/*.ttf
 !telengard
 !telengard/index.html
-!telengard/player.js
-!telengard/style.css
-!telengard/Telengard_1983_Avalon_Hill.d64
+!telengard/basic-runtime.js
+!telengard/host.js
+!telengard/telengard.js
+!telengard/native.css
+!telengard/game.json
+!telengard/assets.json

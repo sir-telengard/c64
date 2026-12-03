@@ -1,0 +1,11 @@
+*.prg
+*.seq
+*.bin
+*.json
+!inventory.json
+__pycache__/
+*.log
+*.rgba
+native-*.png
+native-*.txt
+ghidra-project/

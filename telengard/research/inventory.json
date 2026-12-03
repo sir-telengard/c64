@@ -1,0 +1,50 @@
+{
+  "disk_sha256": "7eaf1173afb8a172c613f4ba9d5a0c9ee3bed42cabfa475b95aac0f962edab97",
+  "entries": [
+    {
+      "name": "D-TELENGARD",
+      "bytes": 9389,
+      "sha256": "655615f82ee313064b26b050dc4e4577d03b2213d30d56a1c7e2383bef84e6a7",
+      "file": "D-TELENGARD.prg",
+      "load_address": 2049,
+      "basic_lines": 298,
+      "trailing_bytes": 0
+    },
+    {
+      "name": "DISK TELENGARD",
+      "bytes": 32648,
+      "sha256": "12092349d0a1242f8f1d1f5e66ad9cabfaacee6534b37352669932ebe39d7b3d",
+      "file": "DISK_TELENGARD.prg",
+      "load_address": 2049,
+      "basic_lines": 925,
+      "trailing_bytes": 0
+    },
+    {
+      "name": "DISK.CHAR.CREATE",
+      "bytes": 1174,
+      "sha256": "44bc8a2933ead85c319f2a1830cae99ee678fc1e0aee5e05bf1849438ab2c63b",
+      "file": "DISK.CHAR.CREATE.prg",
+      "load_address": 2049,
+      "basic_lines": 40,
+      "trailing_bytes": 0
+    },
+    {
+      "name": "SHF.PLR",
+      "bytes": 877,
+      "sha256": "24139101bce7d6a06eef2c8521aaf4599c013a8e19eac8542d7489ea76a19cd4",
+      "file": "SHF.PLR.seq"
+    },
+    {
+      "name": "TANK.PLR",
+      "bytes": 860,
+      "sha256": "fda56adbdae1989652e6d4c65fe4b88c054473bf772327885c8d74d512558131",
+      "file": "TANK.PLR.seq"
+    },
+    {
+      "name": "SAMUEL.PLR",
+      "bytes": 185,
+      "sha256": "6ab58859c699dfcbff304fe3e9e09d664ead49456212ee643a5a775096d17f0e",
+      "file": "SAMUEL.PLR.seq"
+    }
+  ]
+}
