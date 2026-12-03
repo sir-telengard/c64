@@ -39,6 +39,18 @@ test('PETSCII control bytes and literal colon print intact; PRINT formatting pre
   assert.equal(output,'\x93START:->\r');
 });
 
+test('TAB moves the cursor without overwriting existing screen content; SPC still writes blanks',async()=>{
+  const {Host}=require('../telengard/host.js');
+  const host=new Host({segments:[]});
+  host.memory.fill(161,49152,49175);
+  const machine=new Basic('10 PRINTTAB(23);"XP";:END',host);
+  await machine.run();
+  assert.deepEqual(Array.from(host.memory.slice(49152,49175)),Array(23).fill(161));
+  assert.equal(host.memory[49175],24);assert.equal(host.memory[49176],16);
+  host.print('\x13');await new Basic('10 PRINTSPC(3);:END',host).run();
+  assert.deepEqual(Array.from(host.memory.slice(49152,49155)),[32,32,32]);
+});
+
 test('two-letter variables, integer arrays, and C64 bitwise true values',async()=>{
   const {machine}=await execute('10 A%=3.8:ALPHA=7:AL=ALPHA+1:A=NOT0:B=2<3:C=1+2*3:D=-2^2:END');
   assert.equal(machine.get('A%'),3);

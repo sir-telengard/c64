@@ -83,13 +83,19 @@
       else if (!paused && this.pausedAt !== null) { this.pausedTime += (this.options.now?.() ?? Date.now()) - this.pausedAt;this.pausedAt = null; }
     }
     clock() { return Math.floor(this.now() * 60 / 1000); }
-    onLine(line) {
+    onLine(line,runtime) {
       // Both ordinary and animated input enter through this one routine.
       if (line === 16000) { this.inputStarted = this.now();this.inputPolls = 0; }
+      if (line === 8600 && runtime?.program.code[runtime.pc-1].op === 'PRINT') this.clearMessages();
+    }
+    clearMessages() {
+      this.sys(38991);
+      this.row=20;this.column=0;this.reverse=false;
     }
     beforeRun(runtime) {
       if (runtime.line !== 8665) return;
       // The disk game saves then RUNs. Browser saves keep the current game open.
+      this.clearMessages();
       runtime.jump(runtime.get('CZ') === 0 ? 6125 : 8000);
       return false;
     }
@@ -137,6 +143,7 @@
       }
     }
     print(text) {
+      text=String(text).replace('<F1> SAVE CHARACTER ON CASSETTE:','<F1> SAVE CHARACTER IN BROWSER:');
       for (const char of String(text)) {
         const byte = char.charCodeAt(0) & 255;
         if (Object.hasOwn(COLORS,byte)) { this.color = COLORS[byte]; continue; }

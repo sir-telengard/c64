@@ -196,9 +196,9 @@
         if(piece===';')continue;
         if(piece===','){const spaces=10-column%10;output+=' '.repeat(spaces);column+=spaces;continue;}
         const value=this.value(piece);let text;
-        if(value&&typeof value==='object'){if(value.tab!==undefined){if(value.tab<column){output+='\r';column=0;}text=' '.repeat(Math.max(0,value.tab-column));}else text=' '.repeat(value.space);}
+        if(value&&typeof value==='object'){if(value.tab!==undefined){if(value.tab<column){output+='\r';column=0;}text=(channel===undefined?'\x1d':' ').repeat(Math.max(0,value.tab-column));}else text=' '.repeat(value.space);}
         else text=typeof value==='number'?this.formatNumber(value):value;
-        output+=text;for(const c of text)column=c==='\r'||c==='\n'?0:column+1;
+        output+=text;for(const c of text){const byte=c.charCodeAt(0);if(byte===13||byte===10||byte===19||byte===147)column=0;else if(byte===157)column=(column+39)%40;else if(byte===29||byte>=32&&!(byte>=128&&byte<160))column=(column+1)%40;}
       }
       if(!pieces.length||![';',','].includes(pieces[pieces.length-1])){output+='\r';column=0;}
       this.column=column;

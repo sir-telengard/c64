@@ -64,6 +64,52 @@ test('a missing character reports the disk error and returns to the title instea
   assert.match(message,/NOT ON DISK/);assert.equal(keys.length,0);
 });
 
+function dungeon(host) {
+  return Array.from({length:20},(_,y)=>Array.from(host.memory.slice(49152+y*40,49152+y*40+22)));
+}
+
+test('a complete fight and XP/stat refresh preserve every dungeon wall tile',async()=>{
+  const {host,machine,keys}=await created();
+  const before=dungeon(host);
+  machine.set('M',1);keys.push('F');
+  const tick=host.onLine;let steps=0;host.onLine=line=>{tick(1);if(++steps>20000)throw Error('Fight did not finish');if(line===3900)machine.stop();};
+  await machine.run(3007);
+  assert.equal(machine.get('EX'),20);
+  assert.deepEqual(dungeon(host),before);
+});
+
+test('picking up an object and refreshing inventory leaves dungeon tiles intact',async()=>{
+  const {host,machine,keys}=await created();
+  const before=dungeon(host);
+  machine.set('C',0);machine.set('T',0);keys.push('\r');
+  const tick=host.onLine;let steps=0;host.onLine=line=>{tick(1);if(++steps>20000)throw Error('Pickup did not finish');if(line===4900)machine.stop();};
+  await machine.run(4200);
+  assert.equal(machine.get('I',[5]),2);
+  assert.deepEqual(dungeon(host),before);
+});
+
+test('repeated F1 saves at the inn replace prompt text without scrolling or accumulating it',async()=>{
+  const {host,machine,keys}=await created();
+  machine.set('CZ',0);
+  const before=dungeon(host);
+  let saves=0;
+  host.options.onSave=()=>saves++;
+  for(let attempt=1;attempt<=3;attempt++) {
+    let steps=0;
+    keys.push('\x85');
+    host.onLine=(line,runtime)=>{
+      if(++steps>20000)throw Error('Save did not finish');
+      Host.prototype.onLine.call(host,line,runtime);
+      if(saves===attempt&&line===16000)runtime.stop();
+    };
+    await machine.run(6125);
+    const screen=host.text();
+    assert.doesNotMatch(screen,/CASSETTE/);
+    assert.equal((screen.match(/SAVE CHARACTER IN BROWSER/g)||[]).length,1);
+    assert.deepEqual(dungeon(host),before);
+  }
+});
+
 test('F1 from the actual command prompt saves and continues the same character without restarting',async()=>{
   const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
   const {host,machine,keys}=await created(storage);
