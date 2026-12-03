@@ -64,6 +64,48 @@ test('a missing character reports the disk error and returns to the title instea
   assert.match(message,/NOT ON DISK/);assert.equal(keys.length,0);
 });
 
+test('F1 from the actual command prompt saves and continues the same character without restarting',async()=>{
+  const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+  const {host,machine,keys}=await created(storage);
+  const before={name:machine.get('NM$'),hp:machine.get('CH'),x:machine.get('CX'),y:machine.get('CY')};
+  let wrote=false,title=false;
+  host.options.onSave=()=>{wrote=true;};
+  host.onLine=line=>{if(line===1213)title=true;if(wrote&&line===8000)machine.stop();};
+  keys.push('\x85');await machine.run(8000);
+  assert.equal(wrote,true);assert.equal(title,false);
+  assert.equal(machine.get('NM$'),before.name);assert.equal(machine.get('CH'),before.hp);
+  assert.equal(machine.get('CX'),before.x);assert.equal(machine.get('CY'),before.y);
+  const reloaded=new Host(assets,{storage});assert.ok(reloaded.files['JAY.PLR']);
+  assert.deepEqual(Host.fileTokens(reloaded.files['JAY.PLR']).slice(0,2),['JAY','4.18']);
+});
+
+for(const animated of [false,true])test(`inactivity gets a fresh five-second window on each prompt (animated: ${animated})`,async()=>{
+  let now=0;
+  const host=new Host(assets,{now:()=>now,sleep:async delay=>{now+=delay;}});
+  const input=source.filter(x=>x.line>=16000&&x.line<=16015||x.line>=40000&&x.line<=40500);
+  const machine=new Basic([{line:10,text:'GOSUB16000:GOSUB16000:END'},...input],host);
+  machine.set('NM$','JAY');machine.set('AN',animated?1:0);machine.set('AR',10);
+  let count=0;const enter=host.onLine.bind(host);
+  host.onLine=line=>{enter(line);if(line===16015&&machine.program.code[machine.pc-1].op==='LET'){count++;assert.equal(now,count*5000);}};
+  host.yield=()=>{};await machine.run();assert.equal(count,2);assert.equal(now,10000);
+});
+
+test('a key interrupts the timed window immediately and the next prompt gets its full time',async()=>{
+  let now=0,sent=false;
+  const host=new Host(assets,{now:()=>now,sleep:async delay=>{now+=delay;if(!sent&&now>=1250){sent=true;host.enqueue('W');}}});
+  const input=source.filter(x=>x.line>=16000&&x.line<=16015);
+  const machine=new Basic([{line:10,text:'GOSUB16000:A$=C$:GOSUB16000:END'},...input],host);
+  machine.set('NM$','JAY');host.yield=()=>{};
+  await machine.run();assert.equal(machine.get('A$'),'W');assert.equal(now,6250);
+});
+
+test('pausing freezes both the input deadline and the game clock',async()=>{
+  let now=0;const host=new Host(assets,{now:()=>now,sleep:async delay=>{now+=delay;}});
+  host.onLine(16000);now=2000;const ticks=host.clock();host.setPaused(true);
+  now=62000;assert.equal(host.clock(),ticks);host.setPaused(false);assert.equal(host.now(),2000);
+  host.inputPolls=399;await host.getKey({line:16002});assert.equal(host.now(),5000);assert.equal(now,65000);
+});
+
 test('the recovered cure spell spends one spell unit and heals with its original formula',async()=>{
   const {host,machine,keys}=await created();
   const tick=host.onLine;host.onLine=()=>tick(1);

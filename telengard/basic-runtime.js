@@ -260,7 +260,7 @@
       case 'CLOSE':await this.host.close?.(v(s.channel),this);break;
       case 'LOAD':case 'SAVE':case 'VERIFY':if(this.host[s.op.toLowerCase()])await this.host[s.op.toLowerCase()](...s.args.map(v),this);else throw new Error('UNSUPPORTED '+s.op);break;
       case 'CLR':this.clear();break;
-      case 'RUN':{const start=s.target?v(s.target):undefined;this.clear();this.pc=0;if(start!==undefined)this.jump(start);this.host.onRestart?.(this);break;}
+      case 'RUN':{if(await this.host.beforeRun?.(this)===false)break;const start=s.target?v(s.target):undefined;this.clear();this.pc=0;if(start!==undefined)this.jump(start);this.host.onRestart?.(this);break;}
       case 'NEW':case 'END':case 'STOP':this.stopped=true;break;
       case 'REM':case 'DATA':break;
       default:throw new Error('UNSUPPORTED STATEMENT '+s.op);

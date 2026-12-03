@@ -34,6 +34,10 @@
       this.row = 0;
       this.dirty = true;
       this.storageIssue = '';
+      this.inputStarted = null;
+      this.inputPolls = 0;
+      this.pausedAt = null;
+      this.pausedTime = 0;
       this.memory[53280] = 0;
       this.memory[53281] = 0;
       this.memory[646] = 1;
@@ -59,7 +63,10 @@
     }
     static fileTokens(text) { return text.split(/[\r\n,]+/).map(x => x.trim()).filter(Boolean).map(x => x.replace(/^"(.*)"$/,'$1')); }
     persist() {
-      try { this.options.storage?.setItem(SAVE_KEY,JSON.stringify(this.files)); }
+      try {
+        if (!this.options.storage) throw new Error('Storage unavailable');
+        this.options.storage.setItem(SAVE_KEY,JSON.stringify(this.files));
+      }
       catch (_) { this.storageIssue = 'Save is session only. Export characters before leaving.'; }
       this.options.onSave?.();
     }
@@ -70,7 +77,22 @@
       this.dirty = true;
     }
     position() { return this.column; }
-    clock() { return Math.floor((this.options.now?.() ?? Date.now()) * 60 / 1000); }
+    now() { return (this.pausedAt ?? (this.options.now?.() ?? Date.now())) - this.pausedTime; }
+    setPaused(paused) {
+      if (paused && this.pausedAt === null) this.pausedAt = this.options.now?.() ?? Date.now();
+      else if (!paused && this.pausedAt !== null) { this.pausedTime += (this.options.now?.() ?? Date.now()) - this.pausedAt;this.pausedAt = null; }
+    }
+    clock() { return Math.floor(this.now() * 60 / 1000); }
+    onLine(line) {
+      // Both ordinary and animated input enter through this one routine.
+      if (line === 16000) { this.inputStarted = this.now();this.inputPolls = 0; }
+    }
+    beforeRun(runtime) {
+      if (runtime.line !== 8665) return;
+      // The disk game saves then RUNs. Browser saves keep the current game open.
+      runtime.jump(runtime.get('CZ') === 0 ? 6125 : 8000);
+      return false;
+    }
     peek(address) {
       address = Math.floor(address) & 65535;
       if (address === 198) return this.keys.length;
@@ -143,8 +165,14 @@
       this.options.onPrint?.(text);
     }
     enqueue(key) { if (this.active && this.keys.length < 64) this.keys.push(key); }
-    async getKey() {
-      if (!this.keys.length) await new Promise(resolve => setTimeout(resolve,this.options.keyDelay ?? 6));
+    async getKey(runtime) {
+      if (!this.keys.length) {
+        const timed = this.inputStarted !== null && (runtime?.line === 16002 || runtime?.line === 40005);
+        // The original routine polls 400 times. Schedule those polls across a
+        // real five-second window, independent of JavaScript execution speed.
+        const delay = timed ? Math.max(0,this.inputStarted + (++this.inputPolls)*(this.options.turnMilliseconds ?? 5000)/400 - this.now()) : this.options.keyDelay ?? 6;
+        if (delay > 0) await (this.options.sleep ? this.options.sleep(delay) : new Promise(resolve => setTimeout(resolve,delay)));
+      }
       return this.keys.shift() || '';
     }
     async input(prompt) {

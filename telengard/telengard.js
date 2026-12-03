@@ -8,6 +8,10 @@
   function tell(text) { message.textContent=text; }
   function button(label,action) { const b=el('button','',label);b.type='button';b.addEventListener('click',event=>{action(event);if(active&&label!=='Keyboard'&&label!=='Import')canvas.focus({preventScroll:true});});return b; }
   function enqueue(key) { if(host&&!paused)host.enqueue(key); }
+  function setPaused(value) {
+    paused=value;host?.setPaused(value);pauseButton.textContent=value?'Resume':'Pause';
+    if(value){tell('Paused.');silence();}else tell('W X A D: move · F: fight · C: cast · H: help');
+  }
   function setup() {
     if(shell)return;
     shell=el('section','telengard-shell');shell.hidden=true;shell.setAttribute('aria-label','Telengard');
@@ -16,7 +20,7 @@
     display.appendChild(canvas);
     transcript=el('pre','telengard-transcript');transcript.setAttribute('aria-label','Game screen text');
     const actions=el('nav','telengard-actions');actions.setAttribute('aria-label','Game controls');
-    pauseButton=button('Pause',event=>{paused=!paused;event.currentTarget.textContent=paused?'Resume':'Pause';if(paused){tell('Paused.');silence();}else tell('W X A D: move · F: fight · C: cast · H: help');});
+    pauseButton=button('Pause',()=>setPaused(!paused));
     actions.append(
       button('BASIC',leave),
       pauseButton,
@@ -111,11 +115,11 @@
       if(!active||ticket!==generation)return;
       options.output?.('FOUND TELENGARD');options.output?.('LOADING');
       let storage;try{storage=window.localStorage;}catch(_){}
-      host=new TelengardHost.Host(assets,{storage,onSave:()=>tell(host.storageIssue||'Character stored in this browser. Export for a backup.'),onEnd:leave});
+      host=new TelengardHost.Host(assets,{storage,onSave:()=>tell(host.storageIssue||runtime.get('NM$')+' saved in this browser. You can keep playing. R at the title restores your saved character.'),onEnd:leave});
       host.random=Math.random;
       const originalYield=async()=>{while(paused&&active)await new Promise(r=>setTimeout(r,50));await new Promise(r=>setTimeout(r,4));};
       host.yield=originalYield;
-      const originalKey=host.getKey.bind(host);host.getKey=async()=>{while(paused&&active)await new Promise(r=>setTimeout(r,50));return originalKey();};
+      const originalKey=host.getKey.bind(host);host.getKey=async machine=>{while(paused&&active)await new Promise(r=>setTimeout(r,50));const key=await originalKey(machine);while(paused&&active)await new Promise(r=>setTimeout(r,50));return key;};
       runtime=new TelengardBasic(lines,host);
       host.runtime=runtime;
       shell.hidden=false;document.body.classList.add('telengard-active');
@@ -139,5 +143,6 @@
   },true);
   // A direct /telengard/ link arrives here without leaving the site's monitor.
   window.Telengard={boot,get active(){return active;}};
+  document.addEventListener('visibilitychange',()=>{if(active&&!starting&&document.hidden)setPaused(true);});
   window.addEventListener('pagehide',()=>{runtime?.stop();host?.stop();silence();});
 })();
