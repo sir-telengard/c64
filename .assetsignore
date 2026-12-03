@@ -4,9 +4,9 @@
 !mobile-ui.js
 !styles.css
 !favicon.ico
-!Fonts/
+!Fonts
 !Fonts/*.ttf
-!telengard/
+!telengard
 !telengard/index.html
 !telengard/player.js
 !telengard/style.css
