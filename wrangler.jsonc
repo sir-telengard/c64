@@ -1,7 +1,10 @@
 {
   "name": "jasonstum-homepage",
   "compatibility_date": "2026-10-15",
+  "build": {
+    "command": "node build-assets.cjs"
+  },
   "assets": {
-    "directory": "."
+    "directory": "./dist"
   }
 }
